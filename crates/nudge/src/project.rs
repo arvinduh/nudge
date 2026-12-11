@@ -48,14 +48,17 @@ pub fn group(
 }
 
 /// The files under `paths`. Directories are walked, skipping `.git` and
-/// whatever `.gitignore` excludes. Hidden files are kept, so `.github`
-/// workflows get checked too.
+/// whatever `.gitignore` excludes, even outside a git repository. Hidden files
+/// are kept, so `.github` workflows get checked too.
 #[must_use]
 pub fn walk(paths: &[path::PathBuf]) -> Vec<path::PathBuf> {
   let mut files = Vec::new();
   for path in paths {
     let walker = ignore::WalkBuilder::new(path)
       .hidden(false)
+      // A project not yet under git still means its `.gitignore`: skip
+      // `build/` and the like there too.
+      .require_git(false)
       .filter_entry(|entry| entry.file_name() != ".git")
       .build();
     files.extend(
