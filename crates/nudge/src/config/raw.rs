@@ -1,8 +1,11 @@
 //! Raw TOML and JSON Schema wire models for `nudge.toml`.
 
+use std::collections;
+
 #[cfg(feature = "schema")]
 use schemars;
 use serde;
+use toml;
 
 /// nudge's config: which tools format and check what agents edit, and which
 /// shell commands agents may not run.
@@ -23,9 +26,13 @@ pub struct Raw {
 }
 
 /// The supported tools, each with its options.
+///
+/// An unknown key is collected rather than rejected, so a config written for
+/// a newer nudge still loads, and its `[[deny]]` rules still hold. The schema
+/// stays strict, so editors still flag the key.
 #[derive(Default, serde::Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "schema", schemars(deny_unknown_fields))]
 pub struct Tools {
   /// Formats Rust files after each edit (`true` or `{ toolchain = "..." }`).
   pub rustfmt: Option<Toggle<RustfmtOptions>>,
@@ -40,6 +47,13 @@ pub struct Tools {
   /// Formats JS, TS, JSON, CSS, Markdown and YAML after each edit and lints
   /// them at stop (`true` or `{ fix = true }`).
   pub biome: Option<Toggle<FixOptions>>,
+  /// Flags uses of deprecated JS and TS APIs at stop (`true`), type-aware.
+  /// A project's own oxlint config adds its other rules.
+  pub oxlint: Option<bool>,
+  /// Type-checks TypeScript projects with an edited `.ts` file at stop
+  /// (`true`), from the nearest `tsconfig.json`. Svelte projects are left to
+  /// svelte-check.
+  pub tsc: Option<bool>,
   /// Formats TOML files after each edit (`true`).
   pub taplo: Option<bool>,
   /// Type-checks Svelte projects with an edited `.svelte` file at stop
@@ -50,6 +64,10 @@ pub struct Tools {
   /// schema they point to or the SchemaStore catalog's match. Files with
   /// neither are skipped.
   pub schema: Option<bool>,
+  /// Keys this nudge doesn't know, such as a tool added in a later release.
+  #[serde(flatten)]
+  #[cfg_attr(feature = "schema", schemars(skip))]
+  pub unknown: collections::BTreeMap<String, toml::Value>,
 }
 
 /// Enables a tool with `true`/`false`, or supplies its options table.

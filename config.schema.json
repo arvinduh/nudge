@@ -129,7 +129,7 @@
     },
     "Tools": {
       "additionalProperties": false,
-      "description": "The supported tools, each with its options.",
+      "description": "The supported tools, each with its options.\n\nAn unknown key is collected rather than rejected, so a config written for\na newer nudge still loads, and its `[[deny]]` rules still hold. The schema\nstays strict, so editors still flag the key.",
       "properties": {
         "biome": {
           "anyOf": [
@@ -152,6 +152,13 @@
             }
           ],
           "description": "Lints each Cargo workspace with an edited Rust file at stop (`true` or\n`{ deny_warnings = true }`)."
+        },
+        "oxlint": {
+          "description": "Flags uses of deprecated JS and TS APIs at stop (`true`), type-aware.\nA project's own oxlint config adds its other rules.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "ruff": {
           "anyOf": [
@@ -191,6 +198,13 @@
         },
         "taplo": {
           "description": "Formats TOML files after each edit (`true`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "tsc": {
+          "description": "Type-checks TypeScript projects with an edited `.ts` file at stop\n(`true`), from the nearest `tsconfig.json`. Svelte projects are left to\nsvelte-check.",
           "type": [
             "boolean",
             "null"

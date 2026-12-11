@@ -41,8 +41,12 @@ impl CheckArgs {
     Ok(cli::Output {
       status,
       stdout: report.problems(&cwd),
-      stderr: report
+      stderr: config
         .warnings()
+        .iter()
+        .cloned()
+        .chain(report.warnings())
+        .reduce(|all, line| format!("{all}\n{line}"))
         .map(|warnings| format!("{}: {warnings}", nudge::NAME)),
     })
   }

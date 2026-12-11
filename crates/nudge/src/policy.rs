@@ -12,17 +12,20 @@ use hooks;
 use crate::check;
 use crate::config;
 
-/// Refuses `pre` when `command` matches a `[[deny]]` rule in `config`.
+/// Refuses `pre` when `command` matches a `[[deny]]` rule in `config`, with
+/// `warnings` for the person either way.
 #[must_use]
 pub fn deny_shell(
   config: &config::Config,
   command: &str,
   pre: &hooks::event::PreTool,
+  warnings: &[String],
 ) -> hooks::Response {
-  match config.deny_reason(command) {
+  let response = match config.deny_reason(command) {
     Some(reason) => pre.refuse(reason),
     None => pre.pass(),
-  }
+  };
+  with_warnings(response, warnings)
 }
 
 /// Converts a format `report` (and optional caller warnings, such as session log
@@ -43,15 +46,17 @@ pub fn answer_format(
   with_warnings(response, &warnings)
 }
 
-/// Converts a stop `report` into a `Stop` response, letting the agent stop on
-/// retry with a user-only warning.
+/// Converts a stop `report` (and caller warnings, such as ignored config keys)
+/// into a `Stop` response, letting the agent stop on retry with a user-only
+/// warning.
 #[must_use]
 pub fn answer_stop(
   report: &check::Report,
   cwd: &path::Path,
   stop: &hooks::event::Stop,
+  extra_warnings: &[String],
 ) -> hooks::Response {
-  let mut warnings: Vec<String> = Vec::new();
+  let mut warnings = extra_warnings.to_vec();
   let response = match report.problems(cwd) {
     Some(problems) if stop.retry => {
       warnings.push(format!(

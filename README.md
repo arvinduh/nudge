@@ -50,7 +50,9 @@ clippy = { deny_warnings = true }
 ruff = { fix = true } # fix what it can, report the rest
 ty = true
 biome = true
+oxlint = true
 taplo = true
+tsc = true
 svelte-check = true
 schema = true
 
@@ -71,7 +73,9 @@ reason = "Rewrites shared history. Use --force-with-lease on your own branch."
 | ruff          | `.py` `.pyi`                | format   | lint               |
 | ty            | `.py` `.pyi`                |          | types              |
 | biome         | JS, TS, JSON, CSS, MD, YAML | format   | lint               |
+| oxlint        | JS, TS                      |          | deprecated APIs    |
 | taplo         | `.toml`                     | format   |                    |
+| tsc           | `.ts` `.mts` `.cts` `.tsx`  |          | types, per project |
 | svelte-check  | `.svelte`                   |          | types, per project |
 | schema        | JSON, JSONC, YAML, TOML     |          | schema, see below  |
 | `[[command]]` | your globs                  | `format` | `check`            |
@@ -79,11 +83,20 @@ reason = "Rewrites shared history. Use --force-with-lease on your own branch."
 - Tools run from each file's project root (the nearest folder holding `.git`,
   else the session's folder), so they find the project's own config. A project's
   pinned copy wins over `PATH`: `.venv/bin` for ruff and ty, `node_modules/.bin`
-  for biome and svelte-check.
+  for biome, oxlint, tsc and svelte-check.
 - `fix = true` (ruff, biome) applies safe fixes first, then reports the rest.
   What blocks is what each tool calls an error; clippy's warnings count only
-  with `deny_warnings`. Tools that check a whole project (clippy, svelte-check)
-  report only problems in the files the agent edited.
+  with `deny_warnings`. Tools that check a whole project (clippy, tsc,
+  svelte-check) report only problems in the files the agent edited.
+- tsc runs `--noEmit` from the nearest `tsconfig.json` above each edited file.
+  A file with none is skipped, and so is a project with a `svelte.config.*`,
+  which svelte-check covers. A project without `tsc` but with `tsgo` uses
+  that.
+- oxlint runs type-aware with `typescript/no-deprecated`, like an editor's
+  strikethrough. It needs `oxlint-tsgolint` beside it; without that the check
+  is skipped with a warning. A project's own oxlint config keeps its other
+  rules; without one, only deprecations are checked, so biome's lint isn't
+  repeated. `.svelte`, `.vue` and `.astro` files aren't covered yet.
 - biome doesn't understand YAML frontmatter in Markdown, so nudge formats only
   the body of a `.md` file that starts with `---` and leaves the frontmatter
   byte for byte. Such files are linted without fixes.
@@ -99,8 +112,10 @@ reason = "Rewrites shared history. Use --force-with-lease on your own branch."
   agent `reason`. Write regexes in single quotes so TOML keeps the backslashes.
   It binds agents only; your own shell is never checked.
 
-Unknown keys, bad globs and bad regexes are errors. In a hook, nudge reports
-them to you and skips all checks until they're fixed.
+An unknown tool under `[tools]`, such as one from a newer nudge, is ignored
+with a warning. Other unknown keys, bad globs and bad regexes are errors: in a
+hook, nudge reports them to you and skips all checks until they're fixed, but
+still enforces every `[[deny]]` entry it can read.
 
 ### Schema check
 
@@ -110,7 +125,9 @@ yaml-language-server: $schema=<url>` in YAML, `#:schema <url>` in TOML), then
 the [SchemaStore](https://www.schemastore.org) catalog by file name. Files with
 neither are skipped silently. The catalog and schemas are cached in the system
 temp folder for a week; offline with no cache, the file is skipped with a
-warning for you.
+warning for you. Once a file is valid, keys the schema marks `"deprecated":
+true` (such as Cargo's `default_features`) get a warning for you, never a
+block.
 
 ## Hooks
 

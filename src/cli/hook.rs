@@ -55,18 +55,18 @@ fn respond<H: hooks::Harness>(json: &str) -> Option<hooks::Response> {
   let payload = match hooks::decode::<H>(json) {
     Ok(payload) => payload,
     Err(err) => {
-      return Some(hooks::Response::warn(format!(
-        "{}: unreadable hook payload: {err}",
-        nudge::NAME
-      )));
+      return Some(warn(&format!("unreadable hook payload: {err}")));
     }
   };
   match &payload.event {
     hooks::Event::PreTool(pre) => match &pre.tool {
-      hooks::ToolCall::Shell { command } => Some(match load_or_warn() {
-        Ok(cfg) => policy::deny_shell(&cfg, command, pre),
-        Err(warn) => warn,
-      }),
+      hooks::ToolCall::Shell { command } => {
+        // Even a broken config keeps its denials; see `load`.
+        let (cfg, skipped) = load();
+        let mut warnings = cfg.warnings().to_vec();
+        warnings.extend(skipped);
+        Some(policy::deny_shell(&cfg, command, pre, &warnings))
+      }
       _ => None,
     },
     hooks::Event::PostTool(post) if post.error.is_none() => match &post.tool {
@@ -92,10 +92,11 @@ fn handle_edit(
   {
     warnings.push(format!("cannot remember edits: {err}"));
   }
-  let cfg = match load_or_warn() {
-    Ok(cfg) => cfg,
-    Err(warn) => return warn,
+  let cfg = match load() {
+    (_, Some(skipped)) => return warn(&skipped),
+    (cfg, None) => cfg,
   };
+  warnings.extend_from_slice(cfg.warnings());
   let report = check::run(&cfg, tools::Action::Format, &files, &payload.cwd);
   policy::answer_format(&report, &payload.cwd, post, &warnings)
 }
@@ -115,9 +116,9 @@ fn handle_stop(
     log.clear();
     return None;
   }
-  let cfg = match load_or_warn() {
-    Ok(cfg) => cfg,
-    Err(warn) => return Some(warn),
+  let cfg = match load() {
+    (_, Some(skipped)) => return Some(warn(&skipped)),
+    (cfg, None) => cfg,
   };
   let report = check::run(&cfg, tools::Action::Check, &files, &payload.cwd);
   // Only a clean stop forgets the edits; one let through on retry with
@@ -125,13 +126,32 @@ fn handle_stop(
   if !report.has_problems() {
     log.clear();
   }
-  Some(policy::answer_stop(&report, &payload.cwd, stop))
+  Some(policy::answer_stop(
+    &report,
+    &payload.cwd,
+    stop,
+    cfg.warnings(),
+  ))
 }
 
-/// Loads `nudge.toml`, turning invalid config into a user-only warning so
-/// hooks never wedge a session.
-fn load_or_warn() -> Result<config::Config, hooks::Response> {
-  cli::load_config().map_err(|err| {
-    hooks::Response::warn(format!("{}: checks skipped: {err}", nudge::NAME))
-  })
+/// Loads `nudge.toml` for a hook, never failing: a file that can't be used
+/// still yields its `[[deny]]` rules, plus a line saying why its checks are
+/// skipped, so a bad config neither wedges a session nor lifts a denial.
+fn load() -> (config::Config, Option<String>) {
+  let Some(path) = config::path() else {
+    let err = cli::Error::NoConfigPath;
+    return (
+      config::Config::default(),
+      Some(format!("checks skipped: {err}")),
+    );
+  };
+  match config::Config::load_salvaging(&path) {
+    (cfg, None) => (cfg, None),
+    (cfg, Some(err)) => (cfg, Some(format!("checks skipped: {err}"))),
+  }
+}
+
+/// A reply that only tells the person `line`.
+fn warn(line: &str) -> hooks::Response {
+  hooks::Response::warn(format!("{}: {line}", nudge::NAME))
 }
