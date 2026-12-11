@@ -1,0 +1,1 @@
+{"systemMessage":"nudge: checks skipped: TOML parse error at line 5, column 11\n  |\n5 | rustfmt = \"yes\"\n  |           ^^^^^\ndata did not match any variant of untagged enum Toggle\n","hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Rewrites shared history. Use --force-with-lease on your own branch."}}

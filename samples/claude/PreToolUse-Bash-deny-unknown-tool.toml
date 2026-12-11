@@ -1,0 +1,9 @@
+# A config written for a newer nudge: the unknown tool is ignored with a
+# warning, and the deny rule still holds.
+
+[tools]
+newer-tool = true
+
+[[deny]]
+match = '\bgit push\b.*\s(--force|-f)(\s|$)'
+reason = "Rewrites shared history. Use --force-with-lease on your own branch."

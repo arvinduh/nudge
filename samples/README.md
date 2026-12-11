@@ -13,7 +13,9 @@ samples/check.sh target/debug/nudge
 
 `check.sh` runs each sample with a fresh `XDG_CONFIG_HOME` and `TMPDIR`. The
 config is [`nudge.toml`](nudge.toml): one deny rule and no tools, so every
-answer is the same on any machine. The script fails when an answer differs from
+answer is the same on any machine. A sample with its own `.toml` beside it runs
+with that config instead, such as the deny samples whose config is newer than
+nudge or broken. The script fails when an answer differs from
 its `.out`, or when nudge reports a payload as unreadable. After an intended
 change in nudge's answers, run it with `--bless` to rewrite the `.out` files
 (it removes the `.out` of a sample that now prints nothing), then review the
@@ -38,6 +40,9 @@ change only the tool, following the tool's documented arguments.
 - `claude/UserPromptSubmit.json`: https://code.claude.com/docs/en/hooks#userpromptsubmit-input
 - `claude/PreToolUse.json`: https://code.claude.com/docs/en/hooks#common-input-fields
 - `claude/PreToolUse-Bash-deny.json`: https://code.claude.com/docs/en/hooks#bash
+- `claude/PreToolUse-Bash-deny-unknown-tool.json`,
+  `claude/PreToolUse-Bash-deny-broken-config.json`: the deny payload, run with
+  the `.toml` beside each, so the deny holds when the config is newer or broken
 - `claude/PreToolUse-PowerShell.json`: https://code.claude.com/docs/en/hooks#powershell
 - `claude/PermissionRequest.json`: https://code.claude.com/docs/en/hooks#permissionrequest-input
 - `claude/PostToolUse.json`: https://code.claude.com/docs/en/hooks#posttooluse-input

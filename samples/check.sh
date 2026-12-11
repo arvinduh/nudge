@@ -2,6 +2,7 @@
 #
 # Pipes each sample payload through `nudge hook <harness>` and diffs stdout
 # against the sample's `.out` file; a sample with no `.out` must print nothing.
+# A sample runs with its own `.toml` config beside it, else nudge.toml.
 # Fails when an answer differs or when nudge can't decode a sample. With
 # --bless, writes the `.out` files instead, removing those for silent samples.
 #
@@ -24,10 +25,12 @@ for json in "${samples}"/*/*.json; do
   expected="${json%.json}.out"
 
   # A fresh home per sample: its own config, and no session logs left over
-  # from an earlier sample.
+  # from an earlier sample. A sample's own `.toml` replaces the fixture.
   home="$(mktemp -d)"
   mkdir -p "${home}/nudge"
-  cp "${samples}/nudge.toml" "${home}/nudge/nudge.toml"
+  config="${json%.json}.toml"
+  [[ -e "${config}" ]] || config="${samples}/nudge.toml"
+  cp "${config}" "${home}/nudge/nudge.toml"
   actual="${home}/stdout"
   XDG_CONFIG_HOME="${home}" TMPDIR="${home}" \
     "${nudge}" hook "${harness}" <"${json}" >"${actual}" 2>"${home}/stderr"

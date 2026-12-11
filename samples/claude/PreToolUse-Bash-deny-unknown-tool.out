@@ -1,0 +1,1 @@
+{"systemMessage":"nudge: unknown tool `newer-tool` in [tools], ignored","hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Rewrites shared history. Use --force-with-lease on your own branch."}}
