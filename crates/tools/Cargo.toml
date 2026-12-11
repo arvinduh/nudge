@@ -1,0 +1,30 @@
+[package]
+name = "nudge-tools"
+description = "Tool adapters: formatters, linters and a schema check, one shape"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+default = ["schema"]
+schema = [
+  "dep:jsonc-parser",
+  "dep:jsonschema",
+  "dep:reqwest",
+  "dep:serde_yaml_ng",
+  "dep:toml",
+]
+
+[dependencies]
+globset.workspace = true
+jsonc-parser = { workspace = true, optional = true }
+jsonschema = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng = { workspace = true, optional = true }
+toml = { workspace = true, optional = true }
+
+[lints]
+workspace = true

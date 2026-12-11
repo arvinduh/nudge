@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    name: Format, lint and schema
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - name: config.schema.json matches the config types
+        run: cargo run -q -- schema | diff -u config.schema.json -
+      - run: cargo build --locked
+      - name: Sample payloads decode and get the expected answers
+        run: samples/check.sh target/debug/nudge

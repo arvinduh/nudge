@@ -1,0 +1,1 @@
+{"decision":"deny","reason":"Rewrites shared history. Use --force-with-lease on your own branch."}

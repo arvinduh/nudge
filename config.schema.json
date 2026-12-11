@@ -1,0 +1,235 @@
+{
+  "$defs": {
+    "ClippyOptions": {
+      "additionalProperties": false,
+      "description": "Options for clippy.",
+      "properties": {
+        "deny_warnings": {
+          "default": false,
+          "description": "Count warnings as problems too (`-D warnings`).",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "Command": {
+      "additionalProperties": false,
+      "description": "A tool without an adapter.",
+      "properties": {
+        "check": {
+          "description": "Runs at stop, like `format`. A non-zero exit is a problem, and its\noutput goes to the agent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "description": "Globs for the files it handles, seen from the project root. `*`\ncrosses `/`, so `*.sh` matches at any depth.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "format": {
+          "description": "Runs after each edit. `{files}` becomes the edited paths; without it\nthe command runs once per project. No shell runs it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "files"
+      ],
+      "type": "object"
+    },
+    "Deny": {
+      "additionalProperties": false,
+      "description": "A shell command to refuse.",
+      "properties": {
+        "match": {
+          "description": "A regex searched for anywhere in the command line. Write it in single\nquotes so TOML keeps the backslashes.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "What the agent is told instead.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "match",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "FixOptions": {
+      "additionalProperties": false,
+      "description": "Options for a linter that can fix.",
+      "properties": {
+        "fix": {
+          "default": false,
+          "description": "Apply safe fixes first, then report what is left.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "RustfmtOptions": {
+      "additionalProperties": false,
+      "description": "Options for rustfmt.",
+      "properties": {
+        "toolchain": {
+          "description": "The rustup toolchain, such as `nightly`, run as `rustfmt\n+<toolchain>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Toggle": {
+      "anyOf": [
+        {
+          "description": "`true` turns the tool on with defaults; `false` leaves it off.",
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/RustfmtOptions",
+          "description": "Explicit options table (implies enabled)."
+        }
+      ],
+      "description": "Enables a tool with `true`/`false`, or supplies its options table."
+    },
+    "Toggle2": {
+      "anyOf": [
+        {
+          "description": "`true` turns the tool on with defaults; `false` leaves it off.",
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/ClippyOptions",
+          "description": "Explicit options table (implies enabled)."
+        }
+      ],
+      "description": "Enables a tool with `true`/`false`, or supplies its options table."
+    },
+    "Toggle3": {
+      "anyOf": [
+        {
+          "description": "`true` turns the tool on with defaults; `false` leaves it off.",
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/FixOptions",
+          "description": "Explicit options table (implies enabled)."
+        }
+      ],
+      "description": "Enables a tool with `true`/`false`, or supplies its options table."
+    },
+    "Tools": {
+      "additionalProperties": false,
+      "description": "The supported tools, each with its options.",
+      "properties": {
+        "biome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Toggle3"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Formats JS, TS, JSON, CSS, Markdown and YAML after each edit and lints\nthem at stop (`true` or `{ fix = true }`)."
+        },
+        "clippy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Toggle2"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lints each Cargo workspace with an edited Rust file at stop (`true` or\n`{ deny_warnings = true }`)."
+        },
+        "ruff": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Toggle3"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Formats Python files after each edit and lints them at stop (`true` or\n`{ fix = true }`)."
+        },
+        "rustfmt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Toggle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Formats Rust files after each edit (`true` or `{ toolchain = \"...\" }`)."
+        },
+        "schema": {
+          "description": "Validates edited JSON, YAML and TOML files at stop (`true`), against the\nschema they point to or the SchemaStore catalog's match. Files with\nneither are skipped.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "svelte-check": {
+          "description": "Type-checks Svelte projects with an edited `.svelte` file at stop\n(`true`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "taplo": {
+          "description": "Formats TOML files after each edit (`true`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "ty": {
+          "description": "Type-checks edited Python files at stop (`true`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "nudge's config: which tools format and check what agents edit, and which\nshell commands agents may not run.",
+  "properties": {
+    "command": {
+      "description": "Any other tool: commands for files matching globs.",
+      "items": {
+        "$ref": "#/$defs/Command"
+      },
+      "type": "array"
+    },
+    "deny": {
+      "description": "Shell commands to refuse. The first match wins.",
+      "items": {
+        "$ref": "#/$defs/Deny"
+      },
+      "type": "array"
+    },
+    "tools": {
+      "$ref": "#/$defs/Tools",
+      "description": "The tools to run. A tool absent from this table never runs."
+    }
+  },
+  "title": "nudge config",
+  "type": "object"
+}

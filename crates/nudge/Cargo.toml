@@ -1,0 +1,27 @@
+[package]
+name = "nudge"
+description = "nudge's config, checks and session edit list"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+default = ["schema"]
+schema = ["dep:schemars", "dep:serde_json"]
+
+[dependencies]
+hooks.workspace = true
+tools.workspace = true
+globset.workspace = true
+ignore.workspace = true
+regex-lite.workspace = true
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json = { workspace = true, optional = true }
+shlex.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

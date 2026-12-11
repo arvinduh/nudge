@@ -1,0 +1,22 @@
+[package]
+name = "nudge-hooks"
+description = "Harness adapters: coding-agent hook JSON in, neutral events out"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+default = ["claude"]
+claude = ["dep:claude"]
+antigravity = ["dep:antigravity"]
+
+[dependencies]
+claude = { workspace = true, optional = true }
+antigravity = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

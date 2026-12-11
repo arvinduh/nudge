@@ -1,0 +1,6 @@
+# Fixture config for check.sh: one deny rule and no tools, so every answer is
+# the same on any machine.
+
+[[deny]]
+match = '\bgit push\b.*\s(--force|-f)(\s|$)'
+reason = "Rewrites shared history. Use --force-with-lease on your own branch."
