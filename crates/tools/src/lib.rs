@@ -13,6 +13,7 @@ pub mod biome;
 pub mod clippy;
 pub mod command;
 pub mod diagnostic;
+pub mod oxlint;
 mod resolve;
 pub mod ruff;
 pub mod rustfmt;
@@ -20,6 +21,7 @@ pub mod rustfmt;
 pub mod schema;
 pub mod svelte_check;
 pub mod taplo;
+pub mod tsc;
 pub mod ty;
 
 use std::path;
