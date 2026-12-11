@@ -66,6 +66,11 @@ edition.workspace = true
 repository.workspace = true
 publish = false
 
+# dist skips `publish = false` packages unless told otherwise; this one ships
+# as release binaries, not on crates.io.
+[package.metadata.dist]
+dist = true
+
 [[bin]]
 name = "nudge"
 path = "src/main.rs"
