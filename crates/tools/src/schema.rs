@@ -7,6 +7,9 @@
 //! catalog and each schema are cached on disk for a week; a download that
 //! fails falls back to a stale copy, and with none the file is skipped with
 //! a reason for the person.
+//!
+//! A valid file whose keys or values a schema marks `"deprecated": true`
+//! gets a warning for the person, never a block, as an editor's strikethrough.
 
 mod catalog;
 mod fetch;
@@ -16,6 +19,7 @@ use std::fs;
 use std::path;
 
 use jsonschema;
+use serde_json;
 
 use crate::Action;
 use crate::Outcome;
@@ -41,15 +45,15 @@ impl Schema {
     }
   }
 
-  /// Checks one file, adding what it finds to `found` and why it couldn't
-  /// check to `skipped`.
+  /// Checks one file, adding what it finds to `found`, and why it couldn't
+  /// check or what it uses that is deprecated to `notes`.
   fn check(
     &self,
     root: &path::Path,
     file: &path::Path,
     catalog: &mut Option<Result<catalog::Catalog, String>>,
     found: &mut Vec<diagnostic::Diagnostic>,
-    skipped: &mut Vec<String>,
+    notes: &mut Vec<String>,
   ) {
     let absolute = root.join(file);
     let (Some(fmt), Ok(text)) =
@@ -83,7 +87,7 @@ impl Schema {
           None => return,
         },
         Err(err) => {
-          skipped.push(format!("schema catalog unavailable: {err}"));
+          notes.push(format!("schema catalog unavailable: {err}"));
           return;
         }
       }
@@ -97,17 +101,49 @@ impl Schema {
     let validator = match validator {
       Ok(validator) => validator,
       Err(err) => {
-        skipped
-          .push(format!("{}: schema {url} unusable: {err}", file.display()));
+        notes.push(format!("{}: schema {url} unusable: {err}", file.display()));
         return;
       }
     };
+    let before = found.len();
     for error in validator.iter_errors(&value) {
       let at = error.instance_path().to_string();
       let at = if at.is_empty() { "/".to_owned() } else { at };
       found.push(problem(format!("{at}: {error}")));
     }
+    // Deprecations are worth a look only once the file is valid.
+    if found.len() == before {
+      notes.extend(deprecated(&validator, &value, file));
+    }
   }
+}
+
+/// One line per place in `value` that `validator`'s schema marks deprecated,
+/// with the schema's `deprecationMessage` when it has one.
+fn deprecated(
+  validator: &jsonschema::Validator,
+  value: &serde_json::Value,
+  file: &path::Path,
+) -> Vec<String> {
+  let mut lines: Vec<String> = validator
+    .evaluate(value)
+    .iter_annotations()
+    .filter_map(|entry| {
+      let annotations = entry.annotations.value();
+      if annotations.get("deprecated") != Some(&serde_json::Value::Bool(true)) {
+        return None;
+      }
+      let at = entry.instance_location.as_str();
+      let at = at.strip_prefix('/').unwrap_or(at).replace('/', ".");
+      let why = annotations
+        .get("deprecationMessage")
+        .and_then(serde_json::Value::as_str)
+        .map_or_default(|why| format!(": {why}"));
+      Some(format!("{}: `{at}` is deprecated{why}", file.display()))
+    })
+    .collect();
+  lines.dedup();
+  lines
 }
 
 impl Tool for Schema {
@@ -134,15 +170,16 @@ impl Tool for Schema {
     }
     let mut catalog = None;
     let mut found = Vec::new();
-    let mut skipped = Vec::new();
+    let mut notes = Vec::new();
     for file in files {
-      self.check(root, file, &mut catalog, &mut found, &mut skipped);
+      self.check(root, file, &mut catalog, &mut found, &mut notes);
     }
-    skipped.dedup();
+    notes.dedup();
+    // An outcome is one kind, so notes wait until the errors are fixed.
     if !found.is_empty() {
       Outcome::Found(found)
-    } else if !skipped.is_empty() {
-      Outcome::Skipped(skipped.join("\n"))
+    } else if !notes.is_empty() {
+      Outcome::Skipped(notes.join("\n"))
     } else {
       Outcome::Clean
     }
