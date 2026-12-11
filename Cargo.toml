@@ -88,7 +88,12 @@ thiserror.workspace = true
 workspace = true
 
 [profile.release]
-lto = "thin"
-codegen-units = 1
 panic = "abort"
 strip = true
+
+# dist builds the shipped archives with this profile. Whole-program LTO and one
+# codegen unit cost about 20 s per rebuild, so only shipped binaries pay it.
+[profile.dist]
+inherits = "release"
+lto = "thin"
+codegen-units = 1
